@@ -42,7 +42,7 @@ export default async function ArticlesPage(props: {
                 <p className="text-gray-600 text-sm mb-3">{article.excerpt}</p>
               </div>
               <div className="mt-auto flex justify-between items-center">
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-yellow-500">
                   {new Date(article.publishedAt).toLocaleDateString("ro-RO", {
                     day: "2-digit",
                     month: "long",
