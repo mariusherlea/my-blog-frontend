@@ -1,35 +1,148 @@
 //src/lib/api.ts
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:1337";
 
-export async function getArticles(page = 1, pageSize = 6) {
- 
+export type Category = {
+  id: number;
+  documentId: string;
+  name: string;
+  slug: string;
+  description: string | null;
+};
+
+export type Article = {
+  id: number;
+  documentId: string;
+  title: string;
+  slug: string;
+  excerpt: string | null;
+  cover: string | null;
+  publishedAt: string;
+  categories: Category[];
+};
+
+
+export async function getArticles(
+  page = 1,
+  pageSize = 6
+): Promise<{
+  articles: Article[];
+  pagination: {
+    page: number;
+    pageSize: number;
+    pageCount: number;
+    total: number;
+  };
+}> {
   const res = await fetch(
-  `${API_URL}/api/articles` +
-    `?fields[0]=title` +
-    `&fields[1]=slug` +
-    `&fields[2]=excerpt` +
-    `&fields[3]=publishedAt` +
-    `&populate[cover][fields][0]=url` +
-    `&pagination[page]=${page}` +
-    `&pagination[pageSize]=${pageSize}`,
-  {
-    cache: "no-store",
+    `${API_URL}/api/articles` +
+      `?fields[0]=title` +
+      `&fields[1]=slug` +
+      `&fields[2]=excerpt` +
+      `&fields[3]=publishedAt` +
+      `&populate[cover][fields][0]=url` +
+      `&populate[categories][fields][0]=name` +
+      `&populate[categories][fields][1]=slug` +
+      `&pagination[page]=${page}` +
+      `&pagination[pageSize]=${pageSize}`,
+    { cache: "no-store" }
+  );
+
+  if (!res.ok) {
+    throw new Error("Eroare la preluarea articolelor");
   }
-);
-  if (!res.ok) throw new Error("Eroare la preluarea articolelor");
+
   const data = await res.json();
 
- return {
-  articles: data.data.map((item: any) => ({
-  id: item.id,
-  title: item.title,
-  slug: item.slug,
-  excerpt: item.excerpt,
-  cover: item.cover?.url ?? null,   // ✅ AICI ERA TOT
-  publishedAt: item.publishedAt,
-})),
-  pagination: data.meta.pagination,
-};
+  return {
+    articles: data.data.map((item: any): Article => ({
+      id: item.id,
+      documentId: item.documentId,
+      title: item.title,
+      slug: item.slug,
+      excerpt: item.excerpt ?? null,
+      cover: item.cover?.url ?? null,
+      publishedAt: item.publishedAt,
+      categories: (item.categories ?? []).map((category: any) => ({
+        id: category.id,
+        documentId: category.documentId,
+        name: category.name,
+        slug: category.slug,
+        description: category.description ?? null,
+      })),
+    })),
+    pagination: data.meta.pagination,
+  };
+}
+
+export async function getCategories(): Promise<Category[]> {
+  const res = await fetch(
+    `${API_URL}/api/categories?fields[0]=name&fields[1]=slug&fields[2]=description`,
+    { cache: "no-store" }
+  );
+
+  if (!res.ok) {
+    throw new Error("Eroare la preluarea categoriilor");
+  }
+
+  const data = await res.json();
+
+  return data.data.map((item: any): Category => ({
+    id: item.id,
+    documentId: item.documentId,
+    name: item.name,
+    slug: item.slug,
+    description: item.description ?? null,
+  }));
+}
+
+export async function getArticlesByCategory(
+  slug: string,
+  page = 1,
+  pageSize = 6
+) {
+  const params = new URLSearchParams();
+
+  params.set("filters[categories][slug][$eq]", slug);
+  params.set("fields[0]", "title");
+  params.set("fields[1]", "slug");
+  params.set("fields[2]", "excerpt");
+  params.set("fields[3]", "publishedAt");
+  params.set("populate[cover][fields][0]", "url");
+  params.set("populate[categories][fields][0]", "name");
+  params.set("populate[categories][fields][1]", "slug");
+  params.set("pagination[page]", String(page));
+  params.set("pagination[pageSize]", String(pageSize));
+
+  const res = await fetch(
+    `${API_URL}/api/articles?${params.toString()}`,
+    { cache: "no-store" }
+  );
+
+  if (!res.ok) {
+    throw new Error("Eroare la preluarea articolelor din categorie");
+  }
+
+  const data = await res.json();
+
+  return {
+    articles: data.data.map((item: any): Article => ({
+      id: item.id,
+      documentId: item.documentId,
+      title: item.title,
+      slug: item.slug,
+      excerpt: item.excerpt ?? null,
+      cover: item.cover?.url ?? null,
+      publishedAt: item.publishedAt,
+      categories: (item.categories ?? []).map((category: any) => ({
+        id: category.id,
+        documentId: category.documentId,
+        name: category.name,
+        slug: category.slug,
+        description: category.description ?? null,
+      })),
+    })),
+    pagination: data.meta.pagination,
+  };
 }
 
 export async function getArticleBySlug(slug: string) {
