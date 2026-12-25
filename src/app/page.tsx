@@ -1,4 +1,4 @@
-// src/app/articles/page.tsx
+// src/app/page.tsx
 import { getArticles } from "@/lib/api";
 import Link from "next/link";
 import PaginationControls from "@/app/components/PaginationControls";
